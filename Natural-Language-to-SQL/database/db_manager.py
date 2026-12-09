@@ -17,22 +17,30 @@ def get_connection():
 
 def execute_query(sql):
     connection = get_connection()
+    cursor = None
 
     try:
         cursor = connection.cursor()
+
+        # Make this transaction read-only
+        cursor.execute("SET TRANSACTION READ ONLY")
+
+        # Execute generated SQL
         cursor.execute(sql)
 
         columns = [desc[0] for desc in cursor.description] if cursor.description else []
+
         rows = cursor.fetchall() if cursor.description else []
 
-        connection.commit()
-
-        return {"columns": columns, "rows": rows}
+        return {"columns": columns, "rows": rows, "row_count": len(rows)}
 
     except Exception:
-        connection.rollback()
         raise
 
     finally:
-        cursor.close()
+        if cursor is not None:
+            cursor.close()
+
+        # Roll back the read-only transaction
+        connection.rollback()
         connection.close()
